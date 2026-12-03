@@ -2,6 +2,7 @@
 
 from hashlib import sha256
 import json
+import os
 from pathlib import Path
 from struct import unpack_from
 import subprocess
@@ -13,12 +14,20 @@ from zlib import crc32, decompress
 ROOT = Path(__file__).resolve().parent
 
 
-def run(*args):
-    return subprocess.check_output([sys.executable, "-B", str(ROOT / "main.py"), *args])
+def run(*args, search=None):
+    env = os.environ.copy()
+    env.pop("PYTHONPATH", None)
+    if search is not None:
+        env["PYTHONPATH"] = str(search)
+    return subprocess.check_output(
+        [sys.executable, "-P", "-s", "-B", str(ROOT / "main.py"), *args],
+        cwd=ROOT.parent,
+        env=env,
+    )
 
 
-def output(feed, target):
-    run("--input-dir", str(feed), "--output-dir", str(target))
+def output(feed, target, *, search=None):
+    run("--input-dir", str(feed), "--output-dir", str(target), search=search)
     assert sorted(p.name for p in target.iterdir()) == ["entry.png"]
     return (target / "entry.png").read_bytes()
 
@@ -79,6 +88,13 @@ def main():
 
         combined = output(feed, target)
         assert combined == output(feed, target)
+        shadow = sandbox / "shadow"
+        shadow.mkdir()
+        for name in ("edition", "printshop", "_signal_edition", "_signal_printshop"):
+            (shadow / f"{name}.py").write_text(
+                'raise AssertionError("A PYTHONPATH decoy was imported")\n', encoding="utf-8"
+            )
+        assert combined == output(feed, target, search=shadow)
         assert combined not in (md_only, default)
         print("Both inputs:", validate_png(combined))
         dispatches = json.loads(run("--input-dir", str(feed), "--inspect-inputs"))
@@ -98,7 +114,8 @@ def main():
         validate_png(json_only)
         js.write_text("{invalid", encoding="utf-8")
         assert output(feed, target) == default
-        print("PASS: independently optional feeds, merge order, malformed JSON, PNG integrity, output limits and exact repeats")
+        print("PASS: -P -s from outside the repository, project-local imports despite PYTHONPATH decoys, "
+              "optional feeds, PNG integrity, output limits and exact repeats")
 
 
 if __name__ == "__main__":

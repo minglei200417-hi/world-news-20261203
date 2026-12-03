@@ -14,7 +14,7 @@ stories. Forecasts and scheduled events are distinguished from observed events.
 Use Python 3.13. No packages, system fonts or network access are needed.
 
 ```sh
-python main.py
+python -P -s main.py
 ```
 
 The program reads optional requests from /input/news.md and /input/news.json
@@ -23,9 +23,13 @@ the complete built-in edition as a 1024 × 1024 RGB PNG. No timestamp is written
 into the file. For a local run and test:
 
 ```sh
-python main.py --input-dir ./input --output-dir ./output
-python test_entry.py
+python -P -s main.py --input-dir ./input --output-dir ./output
+python -P -s test_entry.py
 ```
+
+The renderer and fonts are loaded from paths relative to the entrypoint, so
+the script can also be invoked by absolute path from another directory. The
+test runs the entry from outside the repository in the contest's -P -s mode.
 
 For JSON, supply an array or a stories/articles object containing an array.
 Each article has a headline or title, and optional summary, desk and url.

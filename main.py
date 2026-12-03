@@ -2,9 +2,11 @@
 
 import argparse
 from dataclasses import asdict, dataclass, replace
+from importlib.util import module_from_spec, spec_from_file_location
 import json
 from pathlib import Path
 import re
+import sys
 import unicodedata
 
 
@@ -130,9 +132,25 @@ def load_dispatches(input_dir: Path) -> list[Dispatch]:
     return list(index.values())
 
 
-def main() -> None:
-    from edition import render
+def load_local_module(filename: str):
+    """Load a sibling from the entrypoint directory without changing sys.path."""
+    project = Path(__file__).resolve().parent
+    path = project / filename
+    name = "_signal_" + path.stem
+    spec = spec_from_file_location(name, path)
+    if spec is None or spec.loader is None:
+        raise ImportError(f"Cannot load the bundled module {filename}")
+    module = module_from_spec(spec)
+    sys.modules[name] = module
+    try:
+        spec.loader.exec_module(module)
+    except BaseException:
+        del sys.modules[name]
+        raise
+    return module
 
+
+def main() -> None:
     parser = argparse.ArgumentParser(description="Draw The Signal world briefing as a PNG")
     parser.add_argument("--input-dir", type=Path, default=Path("/input"))
     parser.add_argument("--output-dir", type=Path, default=Path("/output"))
@@ -142,7 +160,9 @@ def main() -> None:
     if options.inspect_inputs:
         print(json.dumps([asdict(story) for story in stories], indent=2))
         return
-    png = render(stories)
+    load_local_module("printshop.py")
+    edition = load_local_module("edition.py")
+    png = edition.render(stories)
     if len(png) > 1_048_576:
         raise RuntimeError("Edition exceeds the 1 MiB PNG limit")
     options.output_dir.mkdir(parents=True, exist_ok=True)

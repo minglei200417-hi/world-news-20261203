@@ -4,7 +4,7 @@ from dataclasses import dataclass
 from math import cos, pi, sin
 from pathlib import Path
 
-from printshop import Letterpress, Sheet, rgb
+from _signal_printshop import Letterpress, Sheet, rgb
 
 
 PAPER = rgb("F7F1E4")
@@ -209,7 +209,7 @@ def source_mark(dispatch):
 
 
 def render(dispatches):
-    local = Path(__file__).with_name("type")
+    local = Path(__file__).resolve().with_name("type")
     display = Letterpress(local / "BarlowCondensed-Bold.ttf")
     body = Letterpress(local / "Barlow-Medium.ttf")
     stories = [Story(s.headline[:240], s.brief[:400], s.desk[:52] or "WIRE", source_mark(s))
